@@ -48,14 +48,27 @@ export function replay(hist, mode, settings = limits, legacy = false) {
   const valid = new Set(pockets(mode));
   if (!Array.isArray(hist) || hist.some(n => !valid.has(n))) throw Error('Giros inválidos para la rueda seleccionada');
   const groups = catalog(mode, !legacy);
+  const wheelSectors = groups.map(group => group.family === 'Sectores' || group.family.startsWith('Sectores de '));
   const states = groups.map(() => ({age: 0, losses: 0, step: 0}));
   const rows = [];
   let net = 0;
   for (let i = 0; i <= hist.length; i++) {
     const bets = [], closed = [];
+    const occupied = new Set();
+    for (const [index, group] of groups.entries()) {
+      if (wheelSectors[index] && states[index].step) {
+        for (const number of group.nums) occupied.add(number);
+      }
+    }
     for (const [index, group] of groups.entries()) {
       const state = states[index];
-      if (state.age === settings[group.family]) state.step = 1;
+      if (state.age === settings[group.family]) {
+        if (!wheelSectors[index]) state.step = 1;
+        else if (group.nums.every(number => !occupied.has(number))) {
+          state.step = 1;
+          for (const number of group.nums) occupied.add(number);
+        }
+      }
       if (!state.step) continue;
       const unit = legacy
         ? Math.floor((state.losses + 10) / (36 - group.k)) + 1

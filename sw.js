@@ -1,5 +1,5 @@
-const CACHE = 'ruletero-e-v1.0.0-002';
-const FILES = ['./', './index.html', './app.js?revision=serie-e-002', './ausencias.mjs?revision=serie-e-002',
+const CACHE = 'ruletero-e-v1.0.0-003';
+const FILES = ['./', './index.html', './app.js?revision=serie-e-003', './ausencias.mjs?revision=serie-e-003',
   './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
