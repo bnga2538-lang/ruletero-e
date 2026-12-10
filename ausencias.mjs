@@ -14,7 +14,7 @@ for(let r=0;r<11;r++){const a=3*r+1;
 for(let c=0;c<2;c++){const n=a+c;add('Cuadros','Q'+n,[n,n+1,n+3,n+4]);}}
 sectorWindow(wheelOrder[mode],6).forEach((nums,i)=>add('Sectores','R'+(i+1),nums));
 if (includeStreets) for (let i=0;i<12;i++) add('Calles','T'+(i+1),range(3*i+1,3*i+3));
-if (includeStreets) sectorWindow(wheelOrder[mode],9).forEach((nums,i)=>add('Sectores de 9','R9-'+(i+1),nums));
+if (includeStreets) sectorWindow(wheelOrder[mode],5).forEach((nums,i)=>add('Sectores de 5','R5-'+(i+1),nums));
 return out;}
 
 export const legacyLimits = Object.freeze({
@@ -23,12 +23,12 @@ export const legacyLimits = Object.freeze({
 });
 export const limits = Object.freeze({
   ...legacyLimits, Color: 8, 'Par/impar': 8, 'Pasa/falta': 8,
-  Sectores: 37, Cuadros: 57, Calles: 71, 'Sectores de 9': 23,
+  Sectores: 37, Cuadros: 57, Calles: 71, 'Sectores de 5': 44,
 });
 export const scales = Object.freeze({
   18: Object.freeze([1, 2, 4, 8, 16, 32]),
   12: Object.freeze([1, 1, 2, 3, 4, 6, 9, 14, 21, 31, 47]),
-  9: Object.freeze([1, 1, 2, 2, 3, 4, 5, 7, 9, 12, 16, 22, 29, 39, 52]),
+  5: Object.freeze([1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5, 6, 7, 8, 9, 11, 12, 14, 16, 19, 22, 26, 30, 35, 40, 47, 54]),
   6: Object.freeze([1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 5, 6, 7, 8, 10, 12, 14, 17, 21, 25, 30, 36, 43, 52]),
   4: Object.freeze([1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 4, 4, 5, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40, 45, 51, 57]),
   3: Object.freeze([1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 5, 5, 6, 6, 7, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 21, 23, 25, 28, 30, 33, 36, 39, 43, 47, 51, 56]),
