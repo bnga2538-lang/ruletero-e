@@ -1,0 +1,22 @@
+{
+  "id": "./ruletero-s-plus-v112",
+  "name": "RULETERO S+ V1.1.4",
+  "short_name": "S+ 1.1.4",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101820",
+  "theme_color": "#101820",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+const red = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
+export const color = n => Number(n) === 0 ? 'green' : red.has(Number(n)) ? 'red' : 'black';
+export const pockets=mode=>['0',...(mode==='US'?['00']:[]),...Array.from({length:36},(_,i)=>String(i+1))];
+const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>String(a+i));
+export const wheelOrder={
+US:['0','28','9','26','30','11','7','20','32','17','5','22','34','15','3','24','36','13','1','00','27','10','25','29','12','8','19','31','18','6','21','33','16','4','23','35','14','2'],
+EU:['0','32','15','19','4','21','2','25','17','34','6','27','13','36','11','30','8','23','10','5','24','16','33','1','20','14','31','9','22','18','29','7','28','12','35','3','26']
+};
+const sectorWindow=(order,size=6)=>order.map((_,i)=>Array.from({length:size},(_,j)=>order[(i+j)%order.length]));
+export function catalog(mode, includeStreets = true){if(!['US','EU'].includes(mode))throw Error('Rueda inválida');const out=[];const add=(family,id,nums)=>out.push({family,id,nums:nums.map(String),k:nums.length});
+add('Color','Rojo',range(1,36).filter(n=>red.has(+n)));add('Color','Negro',range(1,36).filter(n=>!red.has(+n)));add('Par/impar','Par',range(1,36).filter(n=>+n%2===0));add('Par/impar','Impar',range(1,36).filter(n=>+n%2));add('Pasa/falta','Falta',range(1,18));add('Pasa/falta','Pasa',range(19,36));
+for(let i=0;i<3;i++){add('Docenas','D'+(i+1),range(12*i+1,12*i+12));add('Columnas','C'+(i+1),range(1,36).filter(n=>(+n-1)%3===i));}
+for(let r=0;r<11;r++){const a=3*r+1;
+for(let c=0;c<2;c++){const n=a+c;add('Cuadros','Q'+n,[n,n+1,n+3,n+4]);}}
+sectorWindow(wheelOrder[mode],6).forEach((nums,i)=>add('Sectores','R'+(i+1),nums));
+if (includeStreets) for (let i=0;i<12;i++) add('Calles','T'+(i+1),range(3*i+1,3*i+3));
+return out;}
+
+export const legacyLimits = Object.freeze({
+  Color: 7, 'Par/impar': 7, 'Pasa/falta': 7, Docenas: 9, Columnas: 9,
+  Sectores: 37, Cuadros: 58,
+});
+export const limits = Object.freeze({
+  ...legacyLimits, Color: 8, 'Par/impar': 8, 'Pasa/falta': 8,
+  Sectores: 37, Cuadros: 57, Calles: 71,
+});
+export const scales = Object.freeze({
+  18: Object.freeze([1, 2, 4, 8, 16, 32]),
+  12: Object.freeze([1, 1, 2, 3, 4, 6, 9, 14, 21, 31, 47]),
+  6: Object.freeze([1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 5, 6, 7, 8, 10, 12, 14, 17, 21, 25, 30, 36, 43, 52]),
+  4: Object.freeze([1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 4, 4, 5, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40, 45, 51, 57]),
+  3: Object.freeze([1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 5, 5, 6, 6, 7, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 21, 23, 25, 28, 30, 33, 36, 39, 43, 47, 51, 56]),
+});
+const LEGACY_MAX_SPINS = 10;
+const MAX_UNIT = 59;
+
+export function validateLimits(values, legacy = false) {
+  return Object.fromEntries(Object.entries(legacy ? legacyLimits : limits).map(([key, defaultValue]) => {
+    const value = values?.[key] ?? defaultValue;
+    if (!Number.isSafeInteger(value) || value < 1) throw Error('Umbral inválido: ' + key);
+    return [key, value];
+  }));
+}
+
+export function replay(hist, mode, settings = limits, legacy = false) {
+  const valid = new Set(pockets(mode));
+  if (!Array.isArray(hist) || hist.some(n => !valid.has(n))) throw Error('Giros inválidos para la rueda seleccionada');
+  const groups = catalog(mode, !legacy);
+  const states = groups.map(() => ({age: 0, losses: 0, step: 0}));
+  const rows = [];
+  let net = 0;
+  for (let i = 0; i <= hist.length; i++) {
+    const bets = [], closed = [];
+    for (const [index, group] of groups.entries()) {
+      const state = states[index];
+      if (state.age === settings[group.family]) state.step = 1;
+      if (!state.step) continue;
+      const unit = legacy
+        ? Math.floor((state.losses + 10) / (36 - group.k)) + 1
+        : scales[group.k][state.step - 1];
+      if (legacy && unit > MAX_UNIT) {
+        closed.push({id: group.id, family: group.family, outcome: 'Tope de escala'});
+        state.step = 0;
+        continue;
+      }
+      bets.push({...group, unit, exposure: unit * group.k, step: state.step, index});
+    }
+    if (i === hist.length) return {bets, closed, net, rows};
+    let delta = 0;
+    for (const bet of bets) {
+      const state = states[bet.index];
+      const hit = bet.nums.includes(hist[i]);
+      delta += hit ? (36 - bet.k) * bet.unit : -bet.exposure;
+      if (hit || bet.step === (legacy ? LEGACY_MAX_SPINS : scales[bet.k].length)) {
+        closed.push({id: bet.id, family: bet.family, outcome: hit ? 'Acierto' : 'Venció'});
+        state.step = 0;
+      } else {
+        state.losses += bet.exposure;
+        state.step++;
+      }
+    }
+    for (const [index, group] of groups.entries()) {
+      const state = states[index];
+      if (group.nums.includes(hist[i])) {
+        state.age = 0;
+        state.losses = 0;
+      } else state.age++;
+    }
+    net += delta;
+    rows.push({spin: i + 1, actual: hist[i], bets, closed, delta, net});
+  }
+}
