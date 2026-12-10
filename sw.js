@@ -1,5 +1,5 @@
-const CACHE = 'ruletero-s-plus-v1.1.4-001';
-const FILES = ['./', './index.html', './app.js?revision=escalas-001', './ausencias.mjs?revision=escalas-001',
+const CACHE = 'ruletero-e-v1.0.0-001';
+const FILES = ['./', './index.html', './app.js?revision=serie-e-001', './ausencias.mjs?revision=serie-e-001',
   './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -7,7 +7,7 @@ self.addEventListener('install', event => {
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys
-    .filter(key => key.startsWith('ruletero-s-plus-v1.1.4-') && key !== CACHE)
+    .filter(key => key.startsWith('ruletero-e-v1.0.0-') && key !== CACHE)
     .map(key => caches.delete(key)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', event => {
