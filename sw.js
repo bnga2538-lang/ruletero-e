@@ -1,6 +1,6 @@
-const CACHE = 'ruletero-e-v1.0.0-003';
+const CACHE = 'ruletero-e-v1.0.0-004';
 const FILES = ['./', './index.html', './app.js?revision=serie-e-003', './ausencias.mjs?revision=serie-e-003',
-  './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+  './manifest-e-plus.webmanifest', './e-plus-192.png', './e-plus-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES.map(url => new Request(url, {cache: 'reload'})))).then(() => self.skipWaiting()));

@@ -1,0 +1,22 @@
+{
+  "id": "./ruletero-e-v100",
+  "name": "RULETERO E V1.0.2",
+  "short_name": "Ruletero E",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101820",
+  "theme_color": "#101820",
+  "icons": [
+    {
+      "src": "e-plus-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "e-plus-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
