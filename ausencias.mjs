@@ -105,3 +105,68 @@ export function replay(hist, mode, settings = limits, legacy = false) {
     rows.push({spin: i + 1, actual: hist[i], bets, closed, delta, net});
   }
 }
+
+export const limits103 = Object.freeze({...limits, 'Docenas armadas': 50});
+
+export function validateLimits103(values) {
+  const armed = values?.['Docenas armadas'] ?? limits103['Docenas armadas'];
+  if (!Number.isSafeInteger(armed) || armed < 1) throw Error('Umbral inválido: Docenas armadas');
+  return {...validateLimits(values), 'Docenas armadas': armed};
+}
+
+export function replayDozens(hist, mode, settings = limits103) {
+  const wheel = wheelOrder[mode];
+  if (!wheel || !Array.isArray(hist) || hist.some(number => !wheel.includes(number))) {
+    throw Error('Giros inválidos para la rueda seleccionada');
+  }
+  const thresholds = validateLimits103(settings);
+  const groups = catalog(mode);
+  const fixed = ['Docenas', 'Columnas'].flatMap(family => groups.filter(group => group.family === family));
+  const lastSeen = new Map(wheel.map(number => [number, -1]));
+  const rows = [];
+  const scale = scales[12];
+  let group = null;
+  let step = 0;
+  let net = 0;
+
+  for (let i = 0; i <= hist.length; i++) {
+    const age = number => i - 1 - lastSeen.get(number);
+    if (!group) {
+      let oldestFixed = -1;
+      for (const candidate of fixed) {
+        const absence = Math.min(...candidate.nums.map(age));
+        if (absence >= thresholds[candidate.family] && absence > oldestFixed) {
+          group = candidate;
+          oldestFixed = absence;
+        }
+      }
+      if (!group && i >= thresholds['Docenas armadas']) {
+        const nums = [...wheel].sort((a, b) => age(b) - age(a)).slice(0, 12);
+        if (age(nums.at(-1)) >= thresholds['Docenas armadas']) {
+          group = {family: 'Docenas armadas', id: 'DA', nums, k: 12};
+        }
+      }
+      step = 0;
+    }
+
+    const unit = scale[step];
+    const bets = group ? [{...group, unit, exposure: 12 * unit, step: step + 1}] : [];
+    const closed = [];
+    if (i === hist.length) return {bets, closed, net, rows};
+
+    const actual = hist[i];
+    let delta = 0;
+    if (group) {
+      const hit = group.nums.includes(actual);
+      delta = hit ? 24 * unit : -12 * unit;
+      step++;
+      if (hit || step === scale.length) {
+        closed.push({id: group.id, family: group.family, outcome: hit ? 'Acierto' : 'Venció'});
+        group = null;
+      }
+    }
+    lastSeen.set(actual, i);
+    net += delta;
+    rows.push({spin: i + 1, actual, bets, closed, delta, net});
+  }
+}
