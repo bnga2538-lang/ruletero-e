@@ -170,3 +170,89 @@ export function replayDozens(hist, mode, settings = limits103) {
     rows.push({spin: i + 1, actual, bets, closed, delta, net});
   }
 }
+
+export const initialCash104 = 500;
+const scales104 = {
+  EU: [1, 1, 2, 2, 3, 4, 5, 7, 9, 12, 16, 22, 29, 39, 52],
+  US: [1, 1, 2, 2, 3, 4, 6, 8, 11, 16, 22, 30, 42, 58],
+};
+const armed104 = 'Armadas 9/10';
+const sectors104 = 'Sectores 9/10';
+export const limits104 = Object.freeze({...limits103, [armed104]: 55, [sectors104]: 16});
+
+export function validateLimits104(values) {
+  const thresholds = validateLimits103(values);
+  for (const family of [armed104, sectors104]) {
+    const value = values?.[family] ?? limits104[family];
+    if (!Number.isSafeInteger(value) || value < 1) throw Error('Umbral inválido: ' + family);
+    thresholds[family] = value;
+  }
+  return thresholds;
+}
+
+export function replayLightBankroll(hist, mode, settings = limits104) {
+  const wheel = wheelOrder[mode];
+  if (!Object.hasOwn(scales104, mode) || !Array.isArray(hist) || hist.some(number => !wheel.includes(number))) {
+    throw Error('Giros inválidos para la rueda seleccionada');
+  }
+  const thresholds = validateLimits104(settings);
+  const scale = scales104[mode];
+  const k = mode === 'EU' ? 9 : 10;
+  const sectors = sectorWindow(wheel, k);
+  const lastSeen = new Map(wheel.map(number => [number, -1]));
+  const rows = [];
+  let group = null;
+  let step = 0;
+  let net = 0;
+  let stopped = null;
+
+  for (let i = 0; i <= hist.length; i++) {
+    const closed = [];
+    if (!group && !stopped) {
+      const last = number => lastSeen.get(number);
+      if (i >= thresholds[armed104]) {
+        const nums = [...wheel].sort((a, b) => last(a) - last(b)).slice(0, k);
+        if (i - 1 - last(nums.at(-1)) >= thresholds[armed104]) {
+          group = {family: armed104, id: 'A' + k, nums, k};
+        }
+      }
+      if (!group && i >= thresholds[sectors104]) {
+        let oldest = thresholds[sectors104] - 1;
+        for (const [index, nums] of sectors.entries()) {
+          const absence = i - 1 - Math.max(...nums.map(last));
+          if (absence > oldest) {
+            oldest = absence;
+            group = {family: sectors104, id: 'R' + k + '-' + (index + 1), nums, k};
+          }
+        }
+      }
+      step = 0;
+    }
+
+    const unit = scale[step];
+    const exposure = group ? k * unit : 0;
+    const cash = initialCash104 + net;
+    if (!stopped && exposure > cash) {
+      stopped = {spin: i + 1, id: group.id, step: step + 1, exposure, cash};
+      closed.push({id: group.id, family: group.family, outcome: 'Caja insuficiente'});
+      group = null;
+    }
+    const bets = group ? [{...group, unit, exposure, step: step + 1}] : [];
+    if (i === hist.length) return {bets, closed, net, rows, stopped};
+
+    const actual = hist[i];
+    let delta = 0;
+    if (group) {
+      const hit = group.nums.includes(actual);
+      delta = hit ? (36 - k) * unit : -exposure;
+      step++;
+      if (hit || step === scale.length) {
+        closed.push({id: group.id, family: group.family, outcome: hit ? 'Acierto' : 'Venció'});
+        group = null;
+      }
+    }
+    net += delta;
+    lastSeen.set(actual, i);
+    rows.push({spin: i + 1, actual, bets, closed, delta, net});
+  }
+}
