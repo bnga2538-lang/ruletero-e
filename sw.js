@@ -1,4 +1,4 @@
-const CACHE = 'ruletero-e-v1.0.0-105';
+const CACHE = 'ruletero-e-v1.0.0-105-no-fullscreen';
 const FILES = ['./', './index.html', './app.js?revision=serie-e-105', './ausencias.mjs?revision=serie-e-105',
   './manifest-e-plus.webmanifest', './e-plus-192.png', './e-plus-512.png'];
 
