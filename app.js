@@ -1,6 +1,6 @@
-import {pockets, color as cls, replayDozens, limits, validateLimits} from './ausencias.mjs?revision=serie-e-106';
+import {pockets, color as cls, replayDozens, limits, validateLimits} from './ausencias.mjs?revision=serie-e-106-foto10';
 const $=id=>document.getElementById(id),KEY='ruletero-e-v1.0.0-session';let session=null,result=null;const text=(id,v)=>$(id).textContent=v;const node=(tag,value,cl)=>{let e=document.createElement(tag);e.textContent=value;if(cl)e.className=cl;return e};const put=(id,items)=>$(id).replaceChildren(...items);function save(){try{localStorage.setItem(KEY,JSON.stringify(session));$('status').hidden=true}catch(e){$('status').hidden=false;text('status','Error de guardado: exporte respaldo.')}}
-function validate(s){if(!s||!['US','EU'].includes(s.mode)||typeof s.machine!=='string'||!s.machine.trim()||!Array.isArray(s.hist)||s.hist.some(n=>!pockets(s.mode).includes(n)))throw Error('Respaldo inválido');return {mode:s.mode,machine:s.machine,hist:s.hist.slice(), settings:validateLimits(s.settings), rules:106, id:s.id ?? (crypto.randomUUID?.() ?? String(Date.now()))}}
+function validate(s){if(!s||!['US','EU'].includes(s.mode)||typeof s.machine!=='string'||!s.machine.trim()||!Array.isArray(s.hist)||s.hist.some(n=>!pockets(s.mode).includes(n)))throw Error('Respaldo inválido');return {mode:s.mode,machine:s.machine,hist:s.hist.slice(), settings:validateLimits(s.settings), rules:1061, id:s.id ?? (crypto.randomUUID?.() ?? String(Date.now()))}}
 function init(){ $('setup').hidden=!!session;$('work').hidden=!session;if(!session)return;let ns=pockets(session.mode),keys=[];let zeros=ns.filter(n=>n==='0'||n==='00');for(let n of [...zeros,...Array.from({length:12},(_,i)=>[String(i*3+1),String(i*3+2),String(i*3+3)]).flat()]){let b=node('button',n,cls(n));if(n==='0'&&session.mode==='EU')b.style.gridColumn='span 3';if(n==='0'&&session.mode==='US')b.style.gridColumn='span 1';if(n==='00')b.style.gridColumn='span 2';b.dataset.number=n;b.onclick=()=>{session.hist.push(n);render()};keys.push(b)}put('keys',keys);render()}
 const initialBank = 500;
 const exposure = bets => bets.reduce((sum, bet) => sum + bet.exposure, 0);
@@ -12,7 +12,8 @@ function render() {
   $('undo').disabled = !session.hist.length;
   const {rows, bets, net} = result;
   const next = exposure(bets);
-  text('pendingList', next ? `Próximo giro · Total: ${next} fichas` : 'Próximo giro · Pasar');
+  const change = result.photo ? ` · Foto ${result.photo.hits}/10 · Paso 5 · ${result.photo.selected}` : '';
+  text('pendingList', next ? `Próximo giro · Total: ${next} fichas${change}` : 'Próximo giro · Pasar');
   const metrics = [
     ['Caja simulada', initialBank + net], ['Neto', net],
     ['Giros', rows.length], ['Exposición', next]
@@ -71,13 +72,13 @@ window.addEventListener('resize', renderChips);
 if (typeof ResizeObserver !== 'undefined') {
   new ResizeObserver(renderChips).observe($('tableboard'));
 }
-$('start').onclick=()=>{try{session=validate({mode:$('mode').value,machine:$('machine').value,hist:[],settings:preferences,rules:106});init()}catch(e){alert(e.message)}};$('undo').onclick=()=>{session.hist.pop();render()};$('reset').onclick=()=>{if(confirm('¿Nueva sesión? La actual quedará en Respaldos automáticos.')){try{archive(session);localStorage.setItem(KEY,'null');session=null;init()}catch(e){alert('No se pudo guardar el respaldo. '+e.message)}}};
+$('start').onclick=()=>{try{session=validate({mode:$('mode').value,machine:$('machine').value,hist:[],settings:preferences,rules:1061});init()}catch(e){alert(e.message)}};$('undo').onclick=()=>{session.hist.pop();render()};$('reset').onclick=()=>{if(confirm('¿Nueva sesión? La actual quedará en Respaldos automáticos.')){try{archive(session);localStorage.setItem(KEY,'null');session=null;init()}catch(e){alert('No se pudo guardar el respaldo. '+e.message)}}};
 function download(name,data,mime){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type:mime}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}const csv=rows=>rows.map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\n');const name='RULETERO_E_';$('csv').onclick=()=>download(name+'numeros.csv',csv([['giro','numero'],...session.hist.map((n,i)=>[i+1,n])]),'text/csv');$('json').onclick=()=>download(name+'respaldo.json',JSON.stringify({version:'E V1.0.6',...session,result},null,2),'application/json');$('tech').onclick = () => download(name + 'tecnico.csv', csv([
-  ['giro','resultado','propuestas','exposicion','delta','caja_simulada','cierres'],
+  ['giro','resultado','propuestas','exposicion','delta','caja_simulada','cierres','foto'],
   ...result.rows.map(row => [row.spin, row.actual, JSON.stringify(row.bets),
-    exposure(row.bets), row.delta, initialBank + row.net, JSON.stringify(row.closed)])
+    exposure(row.bets), row.delta, initialBank + row.net, JSON.stringify(row.closed), row.photo ? JSON.stringify(row.photo) : ''])
 ]), 'text/csv');
-$('import').onclick=()=>$('file').click();$('file').onchange=async()=>{try{const file=$('file').files[0];if(!file)return;let raw=await file.text();let next;if(file.name.toLowerCase().endsWith('.json')){const imported=JSON.parse(raw);next=imported.rules===106?validate(imported):validate({...imported,settings:preferences,id:undefined});}else{let lines=raw.trim().split(/\r?\n/);if(lines[0].replaceAll('"','')!=='giro,numero')throw Error('CSV no reconocido');let hist=lines.slice(1).map((l,i)=>{let [g,n]=l.replaceAll('"','').split(',');if(+g!==i+1)throw Error('Cronología inválida');return n});next=validate({...session,hist})}if(confirm('¿Reemplazar la sesión actual y calcular los giros importados con las reglas de V1.0.6?')){archive(session);session=next;init()}}catch(e){alert(e.message)}finally{$('file').value=''}};const PREF_KEY = KEY + '-settings';
+$('import').onclick=()=>$('file').click();$('file').onchange=async()=>{try{const file=$('file').files[0];if(!file)return;let raw=await file.text();let next;if(file.name.toLowerCase().endsWith('.json')){const imported=JSON.parse(raw);next=(imported.rules===1061||imported.rules===106)?validate(imported):validate({...imported,settings:preferences,id:undefined});}else{let lines=raw.trim().split(/\r?\n/);if(lines[0].replaceAll('"','')!=='giro,numero')throw Error('CSV no reconocido');let hist=lines.slice(1).map((l,i)=>{let [g,n]=l.replaceAll('"','').split(',');if(+g!==i+1)throw Error('Cronología inválida');return n});next=validate({...session,hist})}if(confirm('¿Reemplazar la sesión actual y calcular los giros importados con las reglas de V1.0.6?')){archive(session);session=next;init()}}catch(e){alert(e.message)}finally{$('file').value=''}};const PREF_KEY = KEY + '-settings';
 const ARCHIVE_KEY = KEY + '-archive';
 let preferences = limits;
 try {
@@ -133,7 +134,7 @@ function renderArchives() {
       const row = node('section', saved.machine + ' · ' + saved.hist.length + ' giros · ' + new Date(savedAt).toLocaleString('es-CL'));
       const button = node('button', 'Descargar JSON');
       button.onclick = () => download(name + 'respaldo_' + saved.id + '.json',
-        JSON.stringify({...saved, version:saved.version ?? (saved.protection ? 'E V1.0.5.1' : 'E V1.0.' + (saved.rules === 106 ? 6 : saved.rules === 105 ? 5 : saved.rules === 104 ? 4 : saved.rules === 103 ? 3 : 2))},null,2),'application/json');
+        JSON.stringify({...saved, version:saved.version ?? (saved.rules === 1061 ? 'E V1.0.6 con foto' : saved.protection ? 'E V1.0.5.1' : 'E V1.0.' + (saved.rules === 106 ? 6 : saved.rules === 105 ? 5 : saved.rules === 104 ? 4 : saved.rules === 103 ? 3 : 2))},null,2),'application/json');
       row.append(document.createElement('br'), button);
       return row;
     }));
@@ -143,7 +144,7 @@ renderSettings();
 renderArchives();
 try {
   const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-  if (saved?.rules === 106) session = validate(saved);
+  if (saved?.rules === 1061) session = validate(saved);
   else if (saved) {
     archive(saved);
     localStorage.setItem(KEY, 'null');

@@ -50,10 +50,28 @@ export function replayDozens(hist, mode, settings = limits) {
       step = 0;
     }
 
+    let photo = null;
+    if (group && step === 4) {
+      const recent = hist.slice(i - 10, i);
+      let candidate = null;
+      let hits = 0;
+      for (const sector of sectors) {
+        const count = recent.filter(number => sector.nums.includes(number)).length;
+        if (count > hits) {
+          candidate = sector;
+          hits = count;
+        }
+      }
+      if (hits >= 7) {
+        photo = {hits, previous: group.id, selected: candidate.id};
+        group = candidate;
+      }
+    }
+
     const unit = scale[step];
     const bets = group ? [{...group, unit, exposure: 12 * unit, step: step + 1}] : [];
     const closed = [];
-    if (i === hist.length) return {bets, closed, net, rows};
+    if (i === hist.length) return {bets, closed, net, rows, ...(photo && {photo})};
 
     const actual = hist[i];
     let delta = 0;
@@ -68,6 +86,6 @@ export function replayDozens(hist, mode, settings = limits) {
     }
     lastSeen.set(actual, i);
     net += delta;
-    rows.push({spin: i + 1, actual, bets, closed, delta, net});
+    rows.push({spin: i + 1, actual, bets, closed, delta, net, ...(photo && {photo})});
   }
 }
