@@ -17,11 +17,23 @@ export function validateLimits(values) {
   }));
 }
 
-export function replayDozens(hist, mode, settings = limits) {
+export const initialBank = 200;
+export const defaultDrawdown = 120;
+
+export function validateProtection(value) {
+  if (value == null || value.enabled === false) return {enabled: false, drawdown: defaultDrawdown};
+  if (value.enabled !== true || !Number.isSafeInteger(value.drawdown) || value.drawdown < 12) {
+    throw Error('El retroceso permitido debe ser un entero de al menos 12 fichas');
+  }
+  return {enabled: true, drawdown: value.drawdown};
+}
+
+export function replayDozens(hist, mode, settings = limits, protection) {
   const wheel = wheelOrder[mode];
   if (!Object.hasOwn(wheelOrder, mode) || !Array.isArray(hist) || hist.some(number => !wheel.includes(number))) {
     throw Error('Giros inválidos para la rueda seleccionada');
   }
+  const {enabled, drawdown} = validateProtection(protection);
   const thresholds = validateLimits(settings);
   const fixed = Array.from({length: 3}, (_, index) => ({
     family: 'Docenas',
@@ -35,10 +47,14 @@ export function replayDozens(hist, mode, settings = limits) {
   let group = null;
   let step = 0;
   let net = 0;
+  let peak = initialBank;
+  let restartAt = 0;
 
   for (let i = 0; i <= hist.length; i++) {
     const age = number => i - 1 - lastSeen.get(number);
-    if (!group) {
+    const floor = enabled ? Math.max(0, peak - drawdown) : null;
+    const room = initialBank + net - floor;
+    if (!group && i >= restartAt && (!enabled || room >= 12)) {
       let oldestFixed = -1;
       for (const candidate of fixed) {
         const absence = Math.min(...candidate.nums.map(age));
@@ -57,9 +73,20 @@ export function replayDozens(hist, mode, settings = limits) {
     }
 
     const unit = scale[step];
-    const bets = group ? [{...group, unit, exposure: 12 * unit, step: step + 1}] : [];
+    let bets = group ? [{...group, unit, exposure: 12 * unit, step: step + 1}] : [];
     const closed = [];
-    if (i === hist.length) return {bets, closed, net, rows};
+    let blocked = null;
+    if (enabled && bets.length && bets[0].exposure > room) {
+      blocked = {proposal: bets[0], floor, available: room};
+      group = null;
+      bets = [];
+      restartAt = i + 12;
+      for (const number of wheel) lastSeen.set(number, i - 1);
+    }
+    const control = enabled
+      ? {floor, peak, waiting: Math.max(0, restartAt - i), blocked, belowMinimum: room < 12}
+      : undefined;
+    if (i === hist.length) return {bets, closed, net, rows, ...(control && {control})};
 
     const actual = hist[i];
     let delta = 0;
@@ -74,6 +101,7 @@ export function replayDozens(hist, mode, settings = limits) {
     }
     lastSeen.set(actual, i);
     net += delta;
-    rows.push({spin: i + 1, actual, bets, closed, delta, net});
+    peak = Math.max(peak, initialBank + net);
+    rows.push({spin: i + 1, actual, bets, closed, delta, net, ...(control && {control})});
   }
 }
