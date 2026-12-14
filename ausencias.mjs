@@ -17,7 +17,7 @@ export function validateLimits(values) {
   }));
 }
 
-export const initialBank = 200;
+export const initialBank = 500;
 export const defaultDrawdown = 120;
 
 export function validateProtection(value) {
