@@ -1,5 +1,5 @@
-const CACHE = 'ruletero-e-v1.0.0-1051-cierre-controlado-caja500';
-const FILES = ['./', './index.html', './app.js?revision=serie-e-1051-caja500', './ausencias.mjs?revision=serie-e-1051-caja500',
+const CACHE = 'ruletero-e-v1.0.0-106-sectores';
+const FILES = ['./', './index.html', './app.js?revision=serie-e-106', './ausencias.mjs?revision=serie-e-106',
   './manifest-e-plus.webmanifest', './e-plus-192.png', './e-plus-512.png'];
 
 self.addEventListener('install', event => {
