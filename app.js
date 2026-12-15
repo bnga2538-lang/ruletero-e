@@ -1,18 +1,39 @@
-import {pockets, color as cls, replayDozens, limits, validateLimits} from './ausencias.mjs?revision=serie-e-106-foto10';
+import {pockets, color as cls, replayDozens, shadowDecision, limits, validateLimits} from './ausencias.mjs?revision=serie-e-106-foto10-red-opcional';
 const $=id=>document.getElementById(id),KEY='ruletero-e-v1.0.0-session';let session=null,result=null;const text=(id,v)=>$(id).textContent=v;const node=(tag,value,cl)=>{let e=document.createElement(tag);e.textContent=value;if(cl)e.className=cl;return e};const put=(id,items)=>$(id).replaceChildren(...items);function save(){try{localStorage.setItem(KEY,JSON.stringify(session));$('status').hidden=true}catch(e){$('status').hidden=false;text('status','Error de guardado: exporte respaldo.')}}
-function validate(s){if(!s||!['US','EU'].includes(s.mode)||typeof s.machine!=='string'||!s.machine.trim()||!Array.isArray(s.hist)||s.hist.some(n=>!pockets(s.mode).includes(n)))throw Error('Respaldo inválido');return {mode:s.mode,machine:s.machine,hist:s.hist.slice(), settings:validateLimits(s.settings), rules:1061, id:s.id ?? (crypto.randomUUID?.() ?? String(Date.now()))}}
-function init(){ $('setup').hidden=!!session;$('work').hidden=!session;if(!session)return;let ns=pockets(session.mode),keys=[];let zeros=ns.filter(n=>n==='0'||n==='00');for(let n of [...zeros,...Array.from({length:12},(_,i)=>[String(i*3+1),String(i*3+2),String(i*3+3)]).flat()]){let b=node('button',n,cls(n));if(n==='0'&&session.mode==='EU')b.style.gridColumn='span 3';if(n==='0'&&session.mode==='US')b.style.gridColumn='span 1';if(n==='00')b.style.gridColumn='span 2';b.dataset.number=n;b.onclick=()=>{session.hist.push(n);render()};keys.push(b)}put('keys',keys);render()}
+function validate(s){if(!s||!['US','EU'].includes(s.mode)||typeof s.machine!=='string'||!s.machine.trim()||!Array.isArray(s.hist)||s.hist.some(n=>!pockets(s.mode).includes(n)))throw Error('Respaldo inválido');return {mode:s.mode,machine:s.machine,hist:s.hist.slice(), settings:validateLimits(s.settings), rules:1061, shadow:s.shadow===true, neuralActive:s.neuralActive===true, id:s.id ?? (crypto.randomUUID?.() ?? String(Date.now()))}}
+function init(){ $('setup').hidden=!!session;$('work').hidden=!session;if(!session){$('neuralActive').checked=false;return;}let ns=pockets(session.mode),keys=[];let zeros=ns.filter(n=>n==='0'||n==='00');for(let n of [...zeros,...Array.from({length:12},(_,i)=>[String(i*3+1),String(i*3+2),String(i*3+3)]).flat()]){let b=node('button',n,cls(n));if(n==='0'&&session.mode==='EU')b.style.gridColumn='span 3';if(n==='0'&&session.mode==='US')b.style.gridColumn='span 1';if(n==='00')b.style.gridColumn='span 2';b.dataset.number=n;b.onclick=()=>{session.hist.push(n);render()};keys.push(b)}put('keys',keys);render()}
 const initialBank = 500;
 const exposure = bets => bets.reduce((sum, bet) => sum + bet.exposure, 0);
 
 function render() {
-  result = replayDozens(session.hist, session.mode, session.settings);
+  const activePolicy = session.neuralActive ? shadowDecision : undefined;
+  result = replayDozens(session.hist, session.mode, session.settings, activePolicy);
+  $('activePolicy').hidden = !session.neuralActive;
+  $('shadowMode').checked = session.shadow;
+  $('shadowStats').hidden = !session.shadow;
+  if (session.shadow) {
+    const comparisonPolicy = session.neuralActive ? undefined : shadowDecision;
+    const label = session.neuralActive ? 'Caja regla 7/10' : 'Caja sombra';
+    const shadow = replayDozens(session.hist, session.mode, session.settings, comparisonPolicy);
+    let peak = 0, drawdown = 0, volume = 0;
+    for (const row of shadow.rows) {
+      peak = Math.max(peak, row.net);
+      drawdown = Math.max(drawdown, peak - row.net);
+      volume += exposure(row.bets);
+    }
+    const comparisonKey = session.neuralActive ? 'standardComparison' : 'neuralShadow';
+    result[comparisonKey] = {model:session.neuralActive ? 'foto-7-de-10' : 'r1-r2-4-v1',net:shadow.net,drawdown,volume,
+      decisions:shadow.rows.filter(row => row.photo).map(({spin,photo}) => ({spin,...photo})),
+      nextDecision:shadow.photo ?? null};
+    const nextDecision = shadow.photo ? (` · ${shadow.photo.applied !== false ? 'Cambiaría de sector' : 'Mantendría el sector'}`) : '';
+    text('shadowStats', `${label} ${initialBank + shadow.net} · Neto ${shadow.net} · Valle ${drawdown} · Apostado ${volume}${nextDecision}`);
+  }
   renderHistory();
   renderChips();
   $('undo').disabled = !session.hist.length;
   const {rows, bets, net} = result;
   const next = exposure(bets);
-  const change = result.photo ? ` · Foto ${result.photo.hits}/10 · Paso 5 · ${result.photo.selected}` : '';
+  const change = result.photo ? ` · Foto ${result.photo.hits}/10 · Paso 5 · ${result.photo.applied === false ? 'Mantiene ' + result.photo.previous : result.photo.selected}` : '';
   text('pendingList', next ? `Próximo giro · Total: ${next} fichas${change}` : 'Próximo giro · Pasar');
   const metrics = [
     ['Caja simulada', initialBank + net], ['Neto', net],
@@ -72,7 +93,11 @@ window.addEventListener('resize', renderChips);
 if (typeof ResizeObserver !== 'undefined') {
   new ResizeObserver(renderChips).observe($('tableboard'));
 }
-$('start').onclick=()=>{try{session=validate({mode:$('mode').value,machine:$('machine').value,hist:[],settings:preferences,rules:1061});init()}catch(e){alert(e.message)}};$('undo').onclick=()=>{session.hist.pop();render()};$('reset').onclick=()=>{if(confirm('¿Nueva sesión? La actual quedará en Respaldos automáticos.')){try{archive(session);localStorage.setItem(KEY,'null');session=null;init()}catch(e){alert('No se pudo guardar el respaldo. '+e.message)}}};
+$('shadowMode').onchange = () => {
+  session.shadow = $('shadowMode').checked;
+  render();
+};
+$('start').onclick=()=>{try{session=validate({mode:$('mode').value,machine:$('machine').value,hist:[],settings:preferences,rules:1061,neuralActive:$('neuralActive').checked});init()}catch(e){alert(e.message)}};$('undo').onclick=()=>{session.hist.pop();render()};$('reset').onclick=()=>{if(confirm('¿Nueva sesión? La actual quedará en Respaldos automáticos.')){try{archive(session);localStorage.setItem(KEY,'null');session=null;init()}catch(e){alert('No se pudo guardar el respaldo. '+e.message)}}};
 function download(name,data,mime){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type:mime}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}const csv=rows=>rows.map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\n');const name='RULETERO_E_';$('csv').onclick=()=>download(name+'numeros.csv',csv([['giro','numero'],...session.hist.map((n,i)=>[i+1,n])]),'text/csv');$('json').onclick=()=>download(name+'respaldo.json',JSON.stringify({version:'E V1.0.6',...session,result},null,2),'application/json');$('tech').onclick = () => download(name + 'tecnico.csv', csv([
   ['giro','resultado','propuestas','exposicion','delta','caja_simulada','cierres','foto'],
   ...result.rows.map(row => [row.spin, row.actual, JSON.stringify(row.bets),
