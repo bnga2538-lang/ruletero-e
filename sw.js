@@ -1,5 +1,5 @@
-const CACHE = 'ruletero-e-v1.0.0-106-sectores-foto10-red-opcional';
-const FILES = ['./', './index.html', './app.js?revision=serie-e-106-foto10-red-opcional', './ausencias.mjs?revision=serie-e-106-foto10-red-opcional',
+const CACHE = 'ruletero-e-v1.0.0-106-inicio';
+const FILES = ['./', './index.html', './app.js?revision=serie-e-106-inicio',
   './manifest-e-plus.webmanifest', './e-plus-192.png', './e-plus-512.png'];
 
 self.addEventListener('install', event => {
